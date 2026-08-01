@@ -55,10 +55,23 @@ class MODICarGUI:
         try:
             # MODIPlus 초기화 (USB로 PC에 연결된 네트워크 모듈을 감지합니다)
             self.bundle = modi_plus.MODIPlus()
+            self.is_connected = True
+
+            # 모듈 열거(enumerate) 완료까지 대기 (비동기 초기화 지연 보완)
+            self.status_label.config(text="모듈 초기화 대기 중... (3초)", fg="#f39c12")
+            self.root.update()
+            time.sleep(3)
+
             self.motors = self.bundle.motors
-            
+
+            # 모터가 0개이면 추가 대기 후 재시도 (느린 PC / USB 허브 환경 대응)
+            if len(self.motors) == 0:
+                self.status_label.config(text="모터 미인식 - 2초 추가 대기 후 재시도...", fg="#f39c12")
+                self.root.update()
+                time.sleep(2)
+                self.motors = self.bundle.motors
+
             if len(self.motors) > 0:
-                self.is_connected = True
                 self.status_label.config(
                     text=f"연결 성공! (모터 컨트롤러: {len(self.motors)}개 감지됨)", 
                     fg="#2ecc71"
@@ -69,6 +82,7 @@ class MODICarGUI:
                     fg="#f1c40f"
                 )
         except Exception as e:
+            self.is_connected = False
             self.status_label.config(text=f"연결 실패: {str(e)}", fg="#e74c3c")
 
     def create_widgets(self):

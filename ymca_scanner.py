@@ -141,6 +141,9 @@ try:
     bundle = modi_plus.MODIPlus(connection_type="serialport")
     modi_connected = True
     print("MODI+ 유선 USB 연결에 성공했습니다!")
+    # 모듈 열거(enumerate) 완료까지 대기 (비동기 초기화 지연 보완)
+    print("모듈 초기화 대기 중... (3초)")
+    time.sleep(3)
 except Exception as usb_err:
     print(f"MODI+ 유선 연결 실패: {usb_err}")
     print("MODI+ 하드웨어가 감지되지 않아 시뮬레이션 모드로 가동합니다.")
@@ -153,6 +156,16 @@ if modi_connected and bundle is not None:
     motors = bundle.motors
     tofs = bundle.tofs
     speakers = bundle.speakers
+    # 모듈이 0개인 경우 추가 대기 후 재시도 (느린 PC 또는 USB 허브 환경 대응)
+    if len(motors) == 0:
+        print("[하드웨어 검증] 모터 미인식 - 2초 추가 대기 후 재시도...")
+        time.sleep(2)
+        imus = bundle.imus
+        envs = bundle.envs
+        leds = bundle.leds
+        motors = bundle.motors
+        tofs = bundle.tofs
+        speakers = bundle.speakers
     print(f"[하드웨어 검증] 인식된 모듈 개수 -> 모터: {len(motors)}개, IMU: {len(imus)}개, ToF: {len(tofs)}개")
     print(f"  -> 발견된 모터 ID 목록: {[hex(m.id) for m in motors]}")
 
