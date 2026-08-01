@@ -875,16 +875,32 @@ class YMCAScannerGUI:
                     pass
 
             # C) ToF 거리 센서 독자 읽기 (MODI+는 cm 단위 반환하므로 mm로 변환 및 예외처리)
+            # ※ MODI+ ToF가 측정 범위 초과(너무 가까움)일 때 0을 반환 → 10mm(매우 근접)로 처리
             if tofs:
                 try:
                     if len(tofs) >= 2:
                         d1 = tofs[0].distance
                         d2 = tofs[1].distance
-                        left_tof_dist = d1 * 10.0 if (d1 is not None and d1 > 0) else 999.0
-                        right_tof_dist = d2 * 10.0 if (d2 is not None and d2 > 0) else 999.0
+                        if d1 is None:
+                            left_tof_dist = 999.0
+                        elif d1 == 0:
+                            left_tof_dist = 10.0   # 센서 최소범위 미만 = 매우 근접(~1cm)
+                        else:
+                            left_tof_dist = d1 * 10.0
+                        if d2 is None:
+                            right_tof_dist = 999.0
+                        elif d2 == 0:
+                            right_tof_dist = 10.0
+                        else:
+                            right_tof_dist = d2 * 10.0
                     elif len(tofs) == 1:
                         d = tofs[0].distance
-                        val = d * 10.0 if (d is not None and d > 0) else 999.0
+                        if d is None:
+                            val = 999.0
+                        elif d == 0:
+                            val = 10.0             # 센서 최소범위 미만 = 매우 근접(~1cm)
+                        else:
+                            val = d * 10.0
                         left_tof_dist = val
                         right_tof_dist = val
                 except Exception:
@@ -951,10 +967,25 @@ class YMCAScannerGUI:
             live_hazard_desc = "평탄 보도 구간"
             if leds: leds[0].rgb = (0, 100, 0)
 
+        # 근접 위험 판정: 모드와 무관하게 항상 적용 (1-2cm 이내 = 10~20mm)
+        tof_min = min(left_tof_dist, right_tof_dist)
+        proximity_danger = tof_min <= 20.0   # 2cm 이하
+
+        if proximity_danger:
+            live_hazard_desc = f"🚨 초근접 장애물! ({tof_min:.0f}mm)"
+            if leds:
+                try:
+                    leds[0].rgb = (100, 0, 0)   # 빨간 LED 강제 점등
+                except Exception:
+                    pass
+
         if modi_connected and speakers:
             try:
-                if evasion_active:
-                    # 자동 회피 기동 중일 때만 스피커 경고음 출력 (1000Hz)
+                if proximity_danger:
+                    # 2cm 이내 초근접 → 고주파 경보 (모드 무관)
+                    speakers[0].set_tune(1500, 80)
+                elif evasion_active:
+                    # 자동 회피 기동 중 경고음
                     speakers[0].set_tune(1000, 40)
                 else:
                     speakers[0].set_tune(0, 0)
